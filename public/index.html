@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CIAM Comms Agent</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ── THEMES ──────────────────────────────────────────────────────────────── */
+:root {
+  --bg:#0a0b0f; --surface:#12141a; --surface2:#1a1d26; --border:#252836;
+  --accent:#4f8ef7; --accent2:#7c5cfc; --green:#00e5c0;
+  --text:#e8eaf0; --muted:#6b7080; --danger:#ff4d6d;
+  --orb1:rgba(79,142,247,.07); --orb2:rgba(124,92,252,.06); --grid:rgba(79,142,247,.03);
+}
+[data-theme="slate"] {
+  --bg:#f0f2f5; --surface:#fff; --surface2:#e8ebef; --border:#d0d5de;
+  --accent:#2563eb; --accent2:#7c3aed; --green:#059669;
+  --text:#1e2330; --muted:#8892a4; --danger:#dc2626;
+  --orb1:rgba(37,99,235,.06); --orb2:rgba(124,58,237,.05); --grid:rgba(37,99,235,.04);
+}
+[data-theme="forest"] {
+  --bg:#0d1410; --surface:#131a14; --surface2:#1a2419; --border:#243022;
+  --accent:#4ade80; --accent2:#a3e635; --green:#34d399;
+  --text:#e2f0e4; --muted:#5a7a5e; --danger:#f87171;
+  --orb1:rgba(74,222,128,.07); --orb2:rgba(163,230,53,.05); --grid:rgba(74,222,128,.03);
+}
+[data-theme="ember"] {
+  --bg:#100b08; --surface:#1a120d; --surface2:#241a13; --border:#33221a;
+  --accent:#fb923c; --accent2:#f43f5e; --green:#fbbf24;
+  --text:#f5e6de; --muted:#7a5a4a; --danger:#ef4444;
+  --orb1:rgba(251,146,60,.08); --orb2:rgba(244,63,94,.06); --grid:rgba(251,146,60,.03);
+}
+[data-theme="arctic"] {
+  --bg:#f7f9fc; --surface:#fff; --surface2:#eef1f6; --border:#dde2ec;
+  --accent:#0ea5e9; --accent2:#6366f1; --green:#10b981;
+  --text:#1a2035; --muted:#94a3b8; --danger:#ef4444;
+  --orb1:rgba(14,165,233,.07); --orb2:rgba(99,102,241,.05); --grid:rgba(14,165,233,.04);
+}
+[data-theme="rose"] {
+  --bg:#0f0a0d; --surface:#19101a; --surface2:#22152a; --border:#341c3a;
+  --accent:#e879f9; --accent2:#f472b6; --green:#a78bfa;
+  --text:#f5e8ff; --muted:#7a5a80; --danger:#fb7185;
+  --orb1:rgba(232,121,249,.08); --orb2:rgba(244,114,182,.06); --grid:rgba(232,121,249,.03);
+}
+
+/* ── RESET & BASE ─────────────────────────────────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+
+body {
+  background:var(--bg); color:var(--text);
+  font-family:'DM Mono',monospace; min-height:100vh;
+  transition:background .3s,color .3s;
+}
+body::before {
+  content:''; position:fixed; inset:0;
+  background-image:
+    linear-gradient(var(--grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:40px 40px; pointer-events:none; z-index:0;
+}
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0;transition:background .4s}
+.orb1{width:400px;height:400px;background:var(--orb1);top:-100px;left:-100px}
+.orb2{width:300px;height:300px;background:var(--orb2);bottom:-80px;right:-80px}
+
+/* ── LAYOUT ──────────────────────────────────────────────────────────────── */
+.app {
+  display:grid; grid-template-columns:280px 1fr;
+  min-height:100vh; position:relative; z-index:1;
+}
+
+/* ── SIDEBAR ─────────────────────────────────────────────────────────────── */
+.sidebar {
+  border-right:1px solid var(--border);
+  background:var(--surface);
+  padding:28px 20px;
+  display:flex; flex-direction:column; gap:24px;
+  transition:background .3s,border-color .3s;
+  overflow-y:auto;
+}
+
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.logo-icon{
+  width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;font-size:16px;
+  transition:background .3s; flex-shrink:0;
+}
+.logo-text{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;line-height:1.1}
+.logo-text span{color:var(--accent);transition:color .3s}
+.logo-sub{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-top:2px}
+
+.divider{height:1px;background:var(--border);transition:background .3s}
+
+/* section labels */
+.slabel{
+  font-size:9px;text-transform:uppercase;letter-spacing:1.4px;
+  color:var(--muted);margin-bottom:8px;transition:color .3s;
+}
+
+/* audience chips stacked */
+.aud-list{display:flex;flex-direction:column;gap:5px}
+.aud-chip{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:7px;padding:8px 12px;
+  font-family:'DM Mono',monospace;font-size:12px;
+  color:var(--muted);cursor:pointer;
+  transition:all .18s;display:flex;align-items:center;gap:8px;
+  user-select:none;
+}
+.aud-chip:hover{border-color:var(--accent);color:var(--text)}
+.aud-chip.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent)}
+
+/* tone chips wrap */
+.tone-list{display:flex;flex-wrap:wrap;gap:5px}
+.tone-chip{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:5px;padding:5px 10px;
+  font-family:'DM Mono',monospace;font-size:11px;
+  color:var(--muted);cursor:pointer;
+  transition:all .18s;user-select:none;
+}
+.tone-chip:hover{border-color:var(--accent2);color:var(--text)}
+.tone-chip.on{border-color:var(--accent2);background:color-mix(in srgb,var(--accent2) 12%,transparent);color:var(--accent2)}
+
+/* theme swatches */
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatch{
+  width:20px;height:20px;border-radius:50%;cursor:pointer;
+  border:2px solid transparent;transition:transform .18s,border-color .18s;
+}
+.swatch:hover{transform:scale(1.25)}
+.swatch.active{border-color:var(--text);transform:scale(1.2)}
+.swatch[data-t="midnight"]{background:linear-gradient(135deg,#4f8ef7,#7c5cfc)}
+.swatch[data-t="slate"]   {background:linear-gradient(135deg,#2563eb,#7c3aed)}
+.swatch[data-t="forest"]  {background:linear-gradient(135deg,#4ade80,#a3e635)}
+.swatch[data-t="ember"]   {background:linear-gradient(135deg,#fb923c,#f43f5e)}
+.swatch[data-t="arctic"]  {background:linear-gradient(135deg,#0ea5e9,#6366f1)}
+.swatch[data-t="rose"]    {background:linear-gradient(135deg,#e879f9,#f472b6)}
+
+/* history in sidebar */
+.hist-list{display:flex;flex-direction:column;gap:5px;overflow-y:auto;max-height:220px}
+.hist-item{
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:7px;padding:8px 10px;cursor:pointer;
+  transition:border-color .18s;
+}
+.hist-item:hover{border-color:var(--accent)}
+.hist-badge{font-size:9px;color:var(--accent);text-transform:uppercase;letter-spacing:.5px}
+.hist-preview{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.hist-time{font-size:9px;color:var(--muted);margin-top:1px}
+.hist-empty{font-size:11px;color:var(--muted);opacity:.5;font-style:italic}
+
+.hist-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.hist-clear-btn{background:none;border:none;color:var(--muted);font-family:'DM Mono',monospace;font-size:9px;cursor:pointer;text-transform:uppercase;letter-spacing:.5px;transition:color .2s}
+.hist-clear-btn:hover{color:var(--danger)}
+
+/* ── MAIN AREA ───────────────────────────────────────────────────────────── */
+.main{
+  display:flex;flex-direction:column;
+  padding:32px 36px 48px;
+  gap:20px; overflow-y:auto;
+}
+
+.main-header{
+  display:flex;align-items:baseline;justify-content:space-between;
+  padding-bottom:16px;border-bottom:1px solid var(--border);
+}
+.main-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:800;letter-spacing:-.3px}
+.main-title span{color:var(--accent);transition:color .3s}
+.main-sub{font-size:11px;color:var(--muted)}
+
+/* text areas */
+.field-label{
+  font-size:9px;text-transform:uppercase;letter-spacing:1.4px;
+  color:var(--muted);margin-bottom:6px;
+  display:flex;align-items:center;gap:6px;
+}
+.field-label em{text-transform:none;letter-spacing:0;font-style:normal;opacity:.6;font-size:9px}
+
+.pane{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;overflow:hidden;
+  transition:background .3s,border-color .3s;
+}
+.pane-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:9px 14px;border-bottom:1px solid var(--border);
+  background:var(--surface2);transition:background .3s,border-color .3s;
+}
+.pane-title{
+  font-size:9px;text-transform:uppercase;letter-spacing:1px;
+  color:var(--muted);display:flex;align-items:center;gap:6px;
+}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--accent);display:inline-block;transition:background .3s}
+.dot.p{background:var(--accent2)}
+.dot.g{background:var(--green)}
+.pane-clr{
+  background:none;border:none;color:var(--muted);
+  font-size:9px;cursor:pointer;font-family:'DM Mono',monospace;
+  text-transform:uppercase;letter-spacing:.5px;transition:color .2s;padding:0
+}
+.pane-clr:hover{color:var(--danger)}
+
+textarea{
+  width:100%;background:transparent;border:none;outline:none;
+  color:var(--text);font-family:'DM Mono',monospace;
+  font-size:13px;line-height:1.75;padding:14px;resize:none;
+  transition:color .3s;
+}
+textarea::placeholder{color:var(--muted);opacity:.45}
+
+/* action row */
+.action-row{display:flex;gap:10px;align-items:stretch}
+.polish-btn{
+  flex:1;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;color:#fff;
+  font-family:'Syne',sans-serif;font-size:15px;font-weight:700;
+  padding:14px 24px;border-radius:10px;cursor:pointer;
+  transition:opacity .2s,transform .15s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  position:relative;overflow:hidden;
+}
+.polish-btn:hover{opacity:.9}
+.polish-btn:active{transform:scale(.99)}
+.polish-btn:disabled{opacity:.5;cursor:not-allowed}
+.polish-btn .spinner{
+  width:14px;height:14px;border:2px solid rgba(255,255,255,.3);
+  border-top-color:#fff;border-radius:50%;
+  animation:spin .7s linear infinite;display:none;
+}
+.polish-btn.loading .btn-text{display:none}
+.polish-btn.loading .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.clear-btn{
+  background:var(--surface);border:1px solid var(--border);
+  color:var(--muted);font-family:'DM Mono',monospace;font-size:11px;
+  padding:14px 18px;border-radius:10px;cursor:pointer;
+  transition:all .18s;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;
+}
+.clear-btn:hover{border-color:var(--danger);color:var(--danger)}
+
+.hint{font-size:10px;color:var(--muted);text-align:center;margin-top:-8px}
+kbd{background:var(--surface2);border:1px solid var(--border);border-radius:3px;padding:1px 5px;font-family:'DM Mono',monospace;font-size:10px}
+
+/* output */
+.output-wrap{display:none}
+.output-wrap.show{display:block}
+
+.output-body{
+  padding:18px;font-size:13px;line-height:1.8;
+  color:var(--text);white-space:pre-wrap;word-break:break-word;
+  max-height:320px;overflow-y:auto;
+}
+.output-foot{
+  display:flex;gap:8px;padding:10px 14px;flex-wrap:wrap;
+  border-top:1px solid var(--border);background:var(--surface2);
+  transition:background .3s,border-color .3s;
+}
+.out-btn{
+  background:none;border:1px solid var(--border);
+  color:var(--muted);font-family:'DM Mono',monospace;
+  font-size:10px;padding:5px 12px;border-radius:5px;
+  cursor:pointer;transition:all .18s;
+  text-transform:uppercase;letter-spacing:.5px;
+  display:flex;align-items:center;gap:4px;
+}
+.out-btn:hover{border-color:var(--green);color:var(--green)}
+.out-btn.copied{border-color:var(--green);color:var(--green)}
+.out-btn.go{border-color:var(--accent);color:var(--accent)}
+.out-btn.go:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+
+/* token info */
+.token-bar{
+  font-size:10px;color:var(--muted);
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+}
+.token-pill{
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+  color:var(--accent);border-radius:4px;padding:2px 7px;font-size:10px;
+}
+
+/* error */
+.error-bar{
+  background:color-mix(in srgb,var(--danger) 10%,transparent);
+  border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);
+  color:var(--danger);padding:10px 14px;border-radius:8px;
+  font-size:12px;display:none;
+}
+.error-bar.show{display:block}
+
+/* responsive */
+@media(max-width:700px){
+  .app{grid-template-columns:1fr}
+  .sidebar{border-right:none;border-bottom:1px solid var(--border);padding:20px 16px}
+  .main{padding:20px 16px 40px}
+  .hist-list{max-height:120px}
+}
+</style>
+</head>
+<body data-theme="midnight">
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+
+<div class="app">
+
+  <!-- ── SIDEBAR ─────────────────────────────────────────────────────────── -->
+  <aside class="sidebar">
+
+    <div>
+      <div class="logo">
+        <div class="logo-icon">⚡</div>
+        <div>
+          <div class="logo-text">CIAM <span>Comms</span></div>
+          <div class="logo-sub">Prompt · Polish · Send</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Audience -->
+    <div>
+      <div class="slabel">Audience</div>
+      <div class="aud-list" id="audList">
+        <div class="aud-chip on" data-val="engineers"  onclick="pick('aud',this)">⚙️ Engineers</div>
+        <div class="aud-chip"    data-val="architects" onclick="pick('aud',this)">🏗️ Architects</div>
+        <div class="aud-chip"    data-val="product"    onclick="pick('aud',this)">🎯 Product Managers</div>
+        <div class="aud-chip"    data-val="directors"  onclick="pick('aud',this)">📊 Directors</div>
+        <div class="aud-chip"    data-val="vps"        onclick="pick('aud',this)">👔 VPs / Execs</div>
+        <div class="aud-chip"    data-val="mixed"      onclick="pick('aud',this)">🌐 Mixed Group</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Tone -->
+    <div>
+      <div class="slabel">Tone</div>
+      <div class="tone-list" id="toneList">
+        <div class="tone-chip on" data-val="professional"  onclick="pick('tone',this)">Professional</div>
+        <div class="tone-chip"    data-val="polite"        onclick="pick('tone',this)">Polite</div>
+        <div class="tone-chip"    data-val="concise"       onclick="pick('tone',this)">Concise</div>
+        <div class="tone-chip"    data-val="collaborative" onclick="pick('tone',this)">Collaborative</div>
+        <div class="tone-chip"    data-val="assertive"     onclick="pick('tone',this)">Assertive</div>
+        <div class="tone-chip"    data-val="diplomatic"    onclick="pick('tone',this)">Diplomatic</div>
+        <div class="tone-chip"    data-val="casual"        onclick="pick('tone',this)">Casual</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- Theme -->
+    <div>
+      <div class="slabel">Theme</div>
+      <div class="swatches">
+        <div class="swatch active" data-t="midnight" title="Midnight" onclick="setTheme('midnight',this)"></div>
+        <div class="swatch"        data-t="slate"    title="Slate"    onclick="setTheme('slate',this)"></div>
+        <div class="swatch"        data-t="forest"   title="Forest"   onclick="setTheme('forest',this)"></div>
+        <div class="swatch"        data-t="ember"    title="Ember"    onclick="setTheme('ember',this)"></div>
+        <div class="swatch"        data-t="arctic"   title="Arctic"   onclick="setTheme('arctic',this)"></div>
+        <div class="swatch"        data-t="rose"     title="Rose"     onclick="setTheme('rose',this)"></div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- History -->
+    <div style="flex:1;min-height:0;display:flex;flex-direction:column">
+      <div class="hist-head">
+        <div class="slabel" style="margin:0">Recent</div>
+        <button class="hist-clear-btn" onclick="clearHistory()">Clear</button>
+      </div>
+      <div class="hist-list" id="histList">
+        <div class="hist-empty">No history yet</div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ── MAIN ────────────────────────────────────────────────────────────── -->
+  <main class="main">
+
+    <div class="main-header">
+      <div>
+        <div class="main-title">Polish your <span>message</span></div>
+        <div class="main-sub">Paste your draft → get a polished, audience-ready response</div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div class="error-bar" id="errorBar"></div>
+
+    <!-- Incoming -->
+    <div>
+      <div class="field-label">
+        <span class="dot p"></span> Their Message
+        <em>· optional — paste what you're replying to</em>
+      </div>
+      <div class="pane">
+        <div class="pane-head">
+          <span class="pane-title">Incoming message</span>
+          <button class="pane-clr" onclick="document.getElementById('incoming').value=''">Clear</button>
+        </div>
+        <textarea id="incoming" rows="3"
+          placeholder="Paste what they sent you — the AI reads it as full context for your reply."></textarea>
+      </div>
+    </div>
+
+    <!-- Draft -->
+    <div>
+      <div class="field-label">
+        <span class="dot"></span> Your Draft
+      </div>
+      <div class="pane">
+        <div class="pane-head">
+          <span class="pane-title">What you want to say</span>
+          <button class="pane-clr" onclick="document.getElementById('draft').value=''">Clear</button>
+        </div>
+        <textarea id="draft" rows="5"
+          placeholder="Rough notes, bullet points, half sentences — anything. Don't worry how it sounds."></textarea>
+      </div>
+    </div>
+
+    <!-- Actions -->
+    <div class="action-row">
+      <button class="polish-btn" id="polishBtn" onclick="polish()">
+        <span class="btn-text">✦ Polish with AI</span>
+        <div class="spinner"></div>
+      </button>
+      <button class="clear-btn" onclick="clearAll()">Clear All</button>
+    </div>
+    <div class="hint">Or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></div>
+
+    <!-- Output -->
+    <div class="output-wrap" id="outputWrap">
+      <div class="field-label"><span class="dot g"></span> Polished Result</div>
+      <div class="pane">
+        <div class="pane-head">
+          <span class="pane-title">Ready to send</span>
+          <div class="token-bar" id="tokenBar"></div>
+        </div>
+        <div class="output-body" id="outputBody"></div>
+        <div class="output-foot">
+          <button class="out-btn" id="copyBtn" onclick="copyOutput()">📋 Copy</button>
+          <button class="out-btn go" onclick="openChatGPT()">↗ ChatGPT</button>
+          <button class="out-btn go" onclick="openCopilot()">↗ Copilot</button>
+          <button class="out-btn go" onclick="openClaude()">↗ Claude</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+let audience = 'engineers';
+let tone = 'professional';
+let history = JSON.parse(localStorage.getItem('ciamH3') || '[]');
+
+// ── Theme ──────────────────────────────────────────────────────────────────
+function setTheme(t, el) {
+  document.body.setAttribute('data-theme', t);
+  document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active'));
+  el.classList.add('active');
+  localStorage.setItem('ciamTheme', t);
+}
+const savedTheme = localStorage.getItem('ciamTheme');
+if (savedTheme) {
+  document.body.setAttribute('data-theme', savedTheme);
+  const sw = document.querySelector(`.swatch[data-t="${savedTheme}"]`);
+  if (sw) { document.querySelectorAll('.swatch').forEach(s => s.classList.remove('active')); sw.classList.add('active'); }
+}
+
+// ── Chips ──────────────────────────────────────────────────────────────────
+function pick(group, el) {
+  const sel = group === 'aud' ? '#audList .aud-chip' : '#toneList .tone-chip';
+  document.querySelectorAll(sel).forEach(c => c.classList.remove('on'));
+  el.classList.add('on');
+  if (group === 'aud') audience = el.dataset.val;
+  else tone = el.dataset.val;
+}
+
+// ── Polish (calls backend) ─────────────────────────────────────────────────
+async function polish() {
+  const draft = document.getElementById('draft').value.trim();
+  const incoming = document.getElementById('incoming').value.trim();
+  if (!draft) { showError('Add your draft first.'); return; }
+
+  setLoading(true);
+  hideError();
+
+  try {
+    const res = await fetch('/api/polish', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ draft, incoming, audience, tone }),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showError(data.error || 'Something went wrong.');
+      setLoading(false);
+      return;
+    }
+
+    document.getElementById('outputBody').textContent = data.result;
+    document.getElementById('outputWrap').classList.add('show');
+    document.getElementById('outputWrap').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    if (data.usage) {
+      document.getElementById('tokenBar').innerHTML =
+        `<span class="token-pill">${data.usage.total_tokens} tokens</span>
+         <span style="opacity:.5">${data.usage.prompt_tokens}p + ${data.usage.completion_tokens}c</span>`;
+    }
+
+    saveHistory(draft, incoming, audience, tone, data.result);
+  } catch (err) {
+    showError('Network error — is the server running? ' + err.message);
+  }
+  setLoading(false);
+}
+
+function setLoading(on) {
+  const btn = document.getElementById('polishBtn');
+  btn.disabled = on;
+  btn.classList.toggle('loading', on);
+}
+
+function showError(msg) {
+  const bar = document.getElementById('errorBar');
+  bar.textContent = '⚠ ' + msg;
+  bar.classList.add('show');
+}
+function hideError() {
+  document.getElementById('errorBar').classList.remove('show');
+}
+
+// ── Copy / Open ────────────────────────────────────────────────────────────
+function copyOutput() {
+  const text = document.getElementById('outputBody').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ Copied!'; btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = '📋 Copy'; btn.classList.remove('copied'); }, 2000);
+  });
+}
+function openChatGPT() { window.open('https://chatgpt.com', '_blank'); }
+function openCopilot() { window.open('https://copilot.microsoft.com', '_blank'); }
+function openClaude()  { window.open('https://claude.ai', '_blank'); }
+
+// ── Clear ──────────────────────────────────────────────────────────────────
+function clearAll() {
+  document.getElementById('draft').value = '';
+  document.getElementById('incoming').value = '';
+  document.getElementById('outputWrap').classList.remove('show');
+  document.getElementById('tokenBar').innerHTML = '';
+  hideError();
+}
+
+// ── History ────────────────────────────────────────────────────────────────
+const AUD_LABELS = {
+  engineers:'Engineers', architects:'Architects', product:'Product Mgr',
+  directors:'Directors', vps:'VPs / Execs', mixed:'Mixed'
+};
+
+function saveHistory(draft, incoming, aud, t, result) {
+  history.unshift({ draft, incoming, aud, tone: t, result,
+    time: new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) });
+  if (history.length > 10) history = history.slice(0, 10);
+  localStorage.setItem('ciamH3', JSON.stringify(history));
+  renderHistory();
+}
+
+function renderHistory() {
+  const list = document.getElementById('histList');
+  if (!history.length) { list.innerHTML = '<div class="hist-empty">No history yet</div>'; return; }
+  list.innerHTML = history.map((h, i) => `
+    <div class="hist-item" onclick="reloadHistory(${i})">
+      <div class="hist-badge">${AUD_LABELS[h.aud] || h.aud} · ${h.tone}</div>
+      <div class="hist-preview">${h.draft.slice(0, 60)}…</div>
+      <div class="hist-time">${h.time}</div>
+    </div>`).join('');
+}
+
+function reloadHistory(i) {
+  const h = history[i];
+  document.getElementById('draft').value = h.draft;
+  document.getElementById('incoming').value = h.incoming || '';
+  document.getElementById('outputBody').textContent = h.result;
+  document.getElementById('outputWrap').classList.add('show');
+  document.querySelectorAll('#audList .aud-chip').forEach(c => c.classList.toggle('on', c.dataset.val === h.aud));
+  document.querySelectorAll('#toneList .tone-chip').forEach(c => c.classList.toggle('on', c.dataset.val === h.tone));
+  audience = h.aud; tone = h.tone;
+}
+
+function clearHistory() {
+  history = []; localStorage.removeItem('ciamH3'); renderHistory();
+}
+
+renderHistory();
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') polish(); });
+</script>
+</body>
+</html>
