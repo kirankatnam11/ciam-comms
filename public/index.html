@@ -291,6 +291,12 @@ kbd{background:var(--surface2);border:1px solid var(--border);border-radius:3px;
 }
 .error-bar.show{display:block}
 
+/* ── MODE TOGGLE ─────────────────────────────────────────────────────────── */
+.mode-toggle{display:flex;background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:4px}
+.mode-btn{flex:1;background:none;border:none;color:var(--muted);font-family:'DM Mono',monospace;font-size:12px;padding:8px 14px;border-radius:7px;cursor:pointer;text-transform:uppercase;letter-spacing:.5px;transition:all .2s}
+.mode-btn:hover{color:var(--text)}
+.mode-btn.active{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff}
+
 /* responsive */
 @media(max-width:700px){
   .app{grid-template-columns:1fr}
@@ -390,6 +396,15 @@ kbd{background:var(--surface2);border:1px solid var(--border);border-radius:3px;
       </div>
     </div>
 
+    <!-- Mode toggle -->
+    <div class="mode-toggle">
+      <button class="mode-btn active" data-mode="polish" onclick="setMode('polish')">💬 Polish</button>
+      <button class="mode-btn"        data-mode="tdd"    onclick="setMode('tdd')">📄 TDD</button>
+    </div>
+
+    <!-- ── POLISH PANEL ───────────────────────────────────────────────────── -->
+    <div id="polishPanel">
+
     <!-- Error -->
     <div class="error-bar" id="errorBar"></div>
 
@@ -451,6 +466,73 @@ kbd{background:var(--surface2);border:1px solid var(--border);border-radius:3px;
         </div>
       </div>
     </div>
+
+    </div><!-- end polishPanel -->
+
+    <!-- ── TDD PANEL ─────────────────────────────────────────────────────── -->
+    <div id="tddPanel" style="display:none">
+
+      <div class="error-bar" id="tddErrorBar"></div>
+
+      <!-- Requirements -->
+      <div>
+        <div class="field-label">
+          <span class="dot"></span> Requirements
+          <em>· What needs to be built</em>
+        </div>
+        <div class="pane">
+          <div class="pane-head">
+            <span class="pane-title">What needs to be built</span>
+            <button class="pane-clr" onclick="document.getElementById('tddReqs').value=''">Clear</button>
+          </div>
+          <textarea id="tddReqs" rows="6"
+            placeholder="List functional and integration requirements. Be specific — the AI only uses what you write here.&#10;&#10;Example:&#10;- Integrate Lore.co as an OIDC RP with ForgeRock AM 7.3&#10;- Support passwordless login via magic link&#10;- Dual-write consent to CPMS and Mapping DB"></textarea>
+        </div>
+      </div>
+
+      <!-- Assumptions -->
+      <div>
+        <div class="field-label">
+          <span class="dot p"></span> Assumptions
+          <em>· Known constraints and pre-conditions</em>
+        </div>
+        <div class="pane">
+          <div class="pane-head">
+            <span class="pane-title">Known constraints and pre-conditions</span>
+            <button class="pane-clr" onclick="document.getElementById('tddAssumptions').value=''">Clear</button>
+          </div>
+          <textarea id="tddAssumptions" rows="4"
+            placeholder="List what you are assuming to be true.&#10;&#10;Example:&#10;- ForgeRock AM 7.3 is the authoritative identity provider&#10;- APIGEE is the API gateway for all external-facing APIs&#10;- Members are already enrolled in Humana SSO"></textarea>
+        </div>
+      </div>
+
+      <!-- Solution Overview -->
+      <div>
+        <div class="field-label">
+          <span class="dot g"></span> Solution Overview
+          <em>· High-level approach and key decisions</em>
+        </div>
+        <div class="pane">
+          <div class="pane-head">
+            <span class="pane-title">High-level approach and key decisions</span>
+            <button class="pane-clr" onclick="document.getElementById('tddSolution').value=''">Clear</button>
+          </div>
+          <textarea id="tddSolution" rows="4"
+            placeholder="Describe your proposed solution.&#10;&#10;Example:&#10;- ForgeRock IG handles routing and policy enforcement&#10;- AM issues all tokens using RS256-signed JWTs&#10;- IDM orchestrates user provisioning"></textarea>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="action-row">
+        <button class="polish-btn" id="tddBtn" onclick="generateTDD()">
+          <span class="btn-text">📄 Generate TDD + Download .docx</span>
+          <div class="spinner"></div>
+        </button>
+        <button class="clear-btn" onclick="clearTDD()">Clear All</button>
+      </div>
+      <div class="hint">Generates a Word document with numbered sections and Mermaid diagrams · Takes ~20 seconds</div>
+
+    </div><!-- end tddPanel -->
 
   </main>
 </div>
@@ -603,6 +685,70 @@ function clearHistory() {
 
 renderHistory();
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') polish(); });
+
+// ── TDD Mode ────────────────────────────────────────────────────────────────
+function setMode(mode) {
+  document.getElementById('polishPanel').style.display = mode === 'polish' ? '' : 'none';
+  document.getElementById('tddPanel').style.display    = mode === 'tdd'    ? '' : 'none';
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+}
+
+async function generateTDD() {
+  const requirements = document.getElementById('tddReqs').value.trim();
+  const assumptions  = document.getElementById('tddAssumptions').value.trim();
+  const solution     = document.getElementById('tddSolution').value.trim();
+
+  const errBar = document.getElementById('tddErrorBar');
+  errBar.classList.remove('show');
+
+  if (!requirements) {
+    errBar.textContent = '⚠ Requirements are required before generating a TDD.';
+    errBar.classList.add('show');
+    return;
+  }
+
+  const btn = document.getElementById('tddBtn');
+  btn.disabled = true;
+  btn.classList.add('loading');
+
+  try {
+    const res = await fetch('/api/tdd', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ requirements, assumptions, solutionOverview: solution }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      errBar.textContent = '⚠ ' + (err.error || 'Something went wrong.');
+      errBar.classList.add('show');
+    } else {
+      const blob        = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') || '';
+      const match       = disposition.match(/filename="([^"]+)"/);
+      const filename    = match ? match[1] : 'TDD.docx';
+      const url         = URL.createObjectURL(blob);
+      const a           = document.createElement('a');
+      a.href     = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+  } catch (err) {
+    errBar.textContent = '⚠ Network error — ' + err.message;
+    errBar.classList.add('show');
+  }
+
+  btn.disabled = false;
+  btn.classList.remove('loading');
+}
+
+function clearTDD() {
+  document.getElementById('tddReqs').value        = '';
+  document.getElementById('tddAssumptions').value = '';
+  document.getElementById('tddSolution').value    = '';
+  document.getElementById('tddErrorBar').classList.remove('show');
+}
 </script>
 </body>
 </html>
